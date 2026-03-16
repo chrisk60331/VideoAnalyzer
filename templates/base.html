@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}VideoAnalyzer{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Manrope', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        'bb-cloud': '#EDEFF7',
+                        'bb-phantom': '#1E1E24',
+                        'bb-phantomLight': '#F5F6FA',
+                        'bb-steel': '#BCBFCC',
+                        'bb-steelDark': '#2B2F3D',
+                        'bb-blue': '#007BFC',
+                        'bb-blueDark': '#0066D6',
+                    },
+                }
+            }
+        }
+    </script>
+    <script>
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+        const applyTheme = () => document.documentElement.classList.toggle('dark', prefersDark.matches);
+        applyTheme();
+        prefersDark.addEventListener('change', applyTheme);
+    </script>
+    <style>
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        .page-enter { animation: fadeUp 0.35s ease-out both; }
+        @keyframes pulse-ring { 0% { transform: scale(0.8); opacity: 1; } 100% { transform: scale(2); opacity: 0; } }
+        .pulse-dot::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: inherit; animation: pulse-ring 1.5s ease-out infinite; opacity: 0.4; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .animate-spin { animation: spin 1s linear infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body class="bg-bb-cloud dark:bg-bb-phantom min-h-screen font-sans text-gray-900 dark:text-white antialiased">
+    <nav class="border-b border-bb-steel/60 dark:border-bb-steelDark bg-white/80 dark:bg-bb-steelDark/50 backdrop-blur-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-14">
+                <a href="/" class="flex items-center gap-3 hover:opacity-80 transition-opacity">
+                    <div class="w-8 h-8 rounded-lg bg-bb-blue flex items-center justify-center">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                        </svg>
+                    </div>
+                    <span class="text-lg font-bold text-gray-900 dark:text-white">VideoAnalyzer</span>
+                </a>
+                {% block nav_right %}{% endblock %}
+            </div>
+        </div>
+    </nav>
+    <main class="page-enter">
+        {% block content %}{% endblock %}
+    </main>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

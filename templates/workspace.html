@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+{% block title %}Video Analysis{% endblock %}
+
+{% block nav_right %}
+<div id="status-badge" class="hidden">
+    <span id="status-text" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">
+        <svg class="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+        Processing...
+    </span>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-4">
+
+    <!-- Back link -->
+    <a href="/" class="inline-flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400 hover:text-bb-blue mb-4 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        Back to videos
+    </a>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4" style="min-height: calc(100vh - 120px)">
+
+        <!-- Left: Video + Enrichments -->
+        <div class="lg:col-span-2 space-y-4">
+
+            <!-- Video Player -->
+            <div class="bg-white dark:bg-bb-steelDark rounded-2xl border border-bb-steel/60 dark:border-bb-steelDark shadow-sm overflow-hidden">
+                <div class="relative bg-black aspect-video">
+                    <video id="player" class="w-full h-full" controls crossorigin="anonymous">
+                        <source id="video-source" src="" type="video/mp4">
+                        <track id="vtt-track" kind="subtitles" srclang="en" label="English" default>
+                    </video>
+                    <!-- Processing overlay -->
+                    <div id="processing-overlay" class="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
+                        <svg class="w-12 h-12 text-bb-blue animate-spin mb-4" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                        </svg>
+                        <p id="processing-stage" class="text-white/80 font-medium">Analyzing video...</p>
+                        <p class="text-white/50 text-sm mt-1">This may take a few minutes</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Scene Timeline -->
+            <div id="scene-panel" class="hidden bg-white dark:bg-bb-steelDark rounded-2xl border border-bb-steel/60 dark:border-bb-steelDark shadow-sm p-4">
+                <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Scenes</h3>
+                <div id="scene-timeline" class="flex gap-1 h-12 rounded-lg overflow-hidden"></div>
+                <div id="scene-legend" class="flex flex-wrap gap-2 mt-3"></div>
+            </div>
+
+            <!-- Enrichment Tabs -->
+            <div id="enrichment-panel" class="hidden bg-white dark:bg-bb-steelDark rounded-2xl border border-bb-steel/60 dark:border-bb-steelDark shadow-sm overflow-hidden">
+                <div class="flex border-b border-gray-200 dark:border-gray-700">
+                    <button onclick="showTab('objects')" id="tab-objects" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-bb-blue text-bb-blue">Objects</button>
+                    <button onclick="showTab('audio')" id="tab-audio" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">Audio</button>
+                    <button onclick="showTab('transcript')" id="tab-transcript" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">Transcript</button>
+                </div>
+                <div id="tab-content-objects" class="tab-content p-4">
+                    <div id="objects-list" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div id="tab-content-audio" class="tab-content p-4 hidden">
+                    <div id="audio-segments" class="space-y-1"></div>
+                </div>
+                <div id="tab-content-transcript" class="tab-content p-4 hidden">
+                    <div id="transcript-text" class="max-h-64 overflow-y-auto text-sm text-gray-600 dark:text-gray-400 font-mono leading-relaxed space-y-1"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Chat -->
+        <div class="lg:col-span-1 flex flex-col bg-white dark:bg-bb-steelDark rounded-2xl border border-bb-steel/60 dark:border-bb-steelDark shadow-sm overflow-hidden" style="min-height: 500px; max-height: calc(100vh - 120px)">
+            <div class="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">Chat</h3>
+                <span class="text-xs text-gray-400 dark:text-gray-500 font-mono" id="chat-video-name"></span>
+            </div>
+
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4">
+                <div id="chat-empty" class="flex flex-col items-center justify-center h-full text-center">
+                    <div class="w-12 h-12 rounded-xl bg-bb-blue/10 dark:bg-bb-blue/20 flex items-center justify-center mb-3">
+                        <svg class="w-6 h-6 text-bb-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+                        </svg>
+                    </div>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Ask anything about this video</p>
+                    <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Objects, transcript, scenes, audio...</p>
+                </div>
+            </div>
+
+            <div class="p-3 border-t border-gray-200 dark:border-gray-700">
+                <form id="chat-form" onsubmit="sendMessage(event)" class="flex gap-2">
+                    <input type="text" id="chat-input" placeholder="Ask about this video..."
+                        class="flex-1 px-3 py-2 text-sm rounded-xl bg-bb-cloud dark:bg-bb-phantom border border-bb-steel/60 dark:border-bb-steelDark focus:ring-2 focus:ring-bb-blue/30 focus:border-bb-blue outline-none text-gray-900 dark:text-white placeholder-gray-400"
+                        autocomplete="off">
+                    <button type="submit" id="chat-send"
+                        class="px-4 py-2 rounded-xl text-sm font-semibold bg-bb-blue text-white hover:bg-bb-blueDark active:scale-[0.97] transition-all disabled:opacity-50"
+                        disabled>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                        </svg>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const VIDEO_ID = '{{ video_id }}';
+let threadId = null;
+let videoData = null;
+
+const player = document.getElementById('player');
+
+async function init() {
+    document.getElementById('video-source').src = `/api/videos/${VIDEO_ID}/video`;
+    player.load();
+    pollStatus();
+}
+
+async function pollStatus() {
+    try {
+        const resp = await fetch(`/api/videos/${VIDEO_ID}`);
+        if (!resp.ok) return;
+        videoData = await resp.json();
+
+        threadId = videoData.thread_id;
+        document.getElementById('chat-video-name').textContent = videoData.filename;
+
+        if (videoData.status === 'processing') {
+            document.getElementById('status-badge').classList.remove('hidden');
+            setTimeout(pollStatus, 3000);
+        } else if (videoData.status === 'ready') {
+            document.getElementById('status-badge').classList.add('hidden');
+            document.getElementById('processing-overlay').classList.add('hidden');
+            document.getElementById('chat-send').disabled = false;
+            setupVtt();
+            renderAnalysis(videoData.analysis);
+        } else if (videoData.status === 'error') {
+            document.getElementById('processing-stage').textContent = `Error: ${videoData.error}`;
+        }
+    } catch (e) {
+        console.error('Poll failed:', e);
+        setTimeout(pollStatus, 5000);
+    }
+}
+
+function setupVtt() {
+    const track = document.getElementById('vtt-track');
+    track.src = `/api/videos/${VIDEO_ID}/transcript.vtt`;
+}
+
+function renderAnalysis(a) {
+    if (!a) return;
+
+    document.getElementById('scene-panel').classList.remove('hidden');
+    document.getElementById('enrichment-panel').classList.remove('hidden');
+
+    renderScenes(a.scenes);
+    renderObjects(a.object_timeline);
+    renderAudio(a.audio_segments);
+    renderTranscript(a.context_document);
+}
+
+const SCENE_COLORS = ['#007BFC', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#06B6D4', '#F97316'];
+
+function renderScenes(scenes) {
+    const timeline = document.getElementById('scene-timeline');
+    const legend = document.getElementById('scene-legend');
+    if (!scenes || !scenes.length) return;
+
+    const total = scenes[scenes.length - 1].end_sec - scenes[0].start_sec;
+    timeline.innerHTML = scenes.map((s, i) => {
+        const pct = ((s.end_sec - s.start_sec) / total * 100);
+        const color = SCENE_COLORS[i % SCENE_COLORS.length];
+        const palette = (s.dominant_colors || []).slice(0, 3);
+        return `<div class="relative cursor-pointer group" style="width:${pct}%; background:${color}20; border-left: 3px solid ${color}"
+                     onclick="player.currentTime=${s.start_sec}; player.play()"
+                     title="Scene ${i+1}: ${fmtTime(s.start_sec)}-${fmtTime(s.end_sec)}">
+            <div class="absolute bottom-0 left-1 flex gap-0.5 mb-1">
+                ${palette.map(c => `<span class="w-2 h-2 rounded-full" style="background:${c}"></span>`).join('')}
+            </div>
+            <div class="absolute inset-0 opacity-0 group-hover:opacity-100 bg-white/20 transition-opacity"></div>
+        </div>`;
+    }).join('');
+
+    legend.innerHTML = scenes.map((s, i) => {
+        const color = SCENE_COLORS[i % SCENE_COLORS.length];
+        const objs = (s.objects || []).slice(0, 3).join(', ') || 'no objects';
+        return `<span class="inline-flex items-center gap-1 text-xs text-gray-600 dark:text-gray-400">
+            <span class="w-2 h-2 rounded-full" style="background:${color}"></span>
+            ${fmtTime(s.start_sec)}: ${objs}
+        </span>`;
+    }).join('');
+}
+
+function renderObjects(timeline) {
+    const el = document.getElementById('objects-list');
+    if (!timeline || !timeline.length) {
+        el.innerHTML = '<span class="text-sm text-gray-400">No objects detected</span>';
+        return;
+    }
+    el.innerHTML = timeline.map(o => `
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-bb-blue/15 text-bb-blue dark:bg-bb-blue/20 dark:text-bb-phantomLight cursor-pointer hover:bg-bb-blue/25 transition-colors"
+              onclick="player.currentTime=${o.first_seen}; player.play()"
+              title="${o.label}: ${fmtTime(o.first_seen)}-${fmtTime(o.last_seen)} (${o.frame_count} frames, ${Math.round(o.peak_confidence*100)}% peak)">
+            ${o.label}
+            <span class="text-bb-blue/60 dark:text-bb-phantomLight/60">${o.frame_count}x</span>
+        </span>
+    `).join('');
+}
+
+function renderAudio(segments) {
+    const el = document.getElementById('audio-segments');
+    if (!segments || !segments.length) {
+        el.innerHTML = '<span class="text-sm text-gray-400">No audio data</span>';
+        return;
+    }
+    const typeColors = { speech: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200', silence: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400', 'music/noise': 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200' };
+    el.innerHTML = segments.map(s => `
+        <div class="flex items-center gap-2 py-1 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/30 rounded px-2 -mx-2 transition-colors"
+             onclick="player.currentTime=${s.start_sec}; player.play()">
+            <span class="text-xs font-mono text-gray-500 dark:text-gray-400 w-20">${fmtTime(s.start_sec)}-${fmtTime(s.end_sec)}</span>
+            <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${typeColors[s.type] || typeColors.silence}">${s.type}</span>
+        </div>
+    `).join('');
+}
+
+function renderTranscript(contextDoc) {
+    const el = document.getElementById('transcript-text');
+    if (!contextDoc) {
+        el.innerHTML = '<span class="text-gray-400">No transcript available</span>';
+        return;
+    }
+    el.innerHTML = contextDoc.split('\n').map(line => {
+        if (line.startsWith('##')) return `<p class="font-bold text-gray-900 dark:text-white mt-3">${line.replace(/^#+\s*/, '')}</p>`;
+        return `<p>${line}</p>`;
+    }).join('');
+}
+
+function showTab(name) {
+    document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('border-bb-blue', 'text-bb-blue');
+        b.classList.add('border-transparent', 'text-gray-500');
+    });
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+
+    document.getElementById(`tab-${name}`).classList.add('border-bb-blue', 'text-bb-blue');
+    document.getElementById(`tab-${name}`).classList.remove('border-transparent', 'text-gray-500');
+    document.getElementById(`tab-content-${name}`).classList.remove('hidden');
+}
+
+async function sendMessage(e) {
+    e.preventDefault();
+    const input = document.getElementById('chat-input');
+    const content = input.value.trim();
+    if (!content || !threadId) return;
+
+    input.value = '';
+    document.getElementById('chat-empty')?.remove();
+    appendMessage('user', content);
+
+    const thinkingId = appendMessage('assistant', '<span class="flex items-center gap-2"><svg class="w-4 h-4 animate-spin text-bb-blue" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Thinking...</span>');
+
+    try {
+        const resp = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ thread_id: threadId, content, video_id: VIDEO_ID }),
+        });
+        const data = await resp.json();
+
+        if (data.task_id) {
+            await pollChat(data.task_id, thinkingId);
+        } else {
+            updateMessage(thinkingId, data.error || 'Failed to send message');
+        }
+    } catch (err) {
+        updateMessage(thinkingId, `Error: ${err.message}`);
+    }
+}
+
+async function pollChat(taskId, msgId) {
+    while (true) {
+        await new Promise(r => setTimeout(r, 1000));
+        try {
+            const resp = await fetch(`/api/chat/task/${taskId}`);
+            const data = await resp.json();
+
+            if (data.status === 'done') {
+                updateMessage(msgId, formatMarkdown(data.content));
+                return;
+            } else if (data.status === 'error') {
+                updateMessage(msgId, `Error: ${data.error}`);
+                return;
+            }
+        } catch (e) {
+            console.error('Poll error:', e);
+        }
+    }
+}
+
+let msgCounter = 0;
+function appendMessage(role, html) {
+    const id = `msg-${msgCounter++}`;
+    const container = document.getElementById('chat-messages');
+    const isUser = role === 'user';
+    const div = document.createElement('div');
+    div.id = id;
+    div.className = `flex ${isUser ? 'justify-end' : 'justify-start'}`;
+    div.innerHTML = `
+        <div class="max-w-[85%] px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed ${
+            isUser
+                ? 'bg-bb-blue text-white rounded-br-md'
+                : 'bg-bb-cloud dark:bg-bb-phantom text-gray-900 dark:text-white rounded-bl-md'
+        }">${html}</div>`;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+    return id;
+}
+
+function updateMessage(id, html) {
+    const el = document.getElementById(id);
+    if (el) el.querySelector('div').innerHTML = html;
+    document.getElementById('chat-messages').scrollTop = document.getElementById('chat-messages').scrollHeight;
+}
+
+function formatMarkdown(text) {
+    if (!text) return '';
+    return text
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+        .replace(/`(.*?)`/g, '<code class="bg-gray-200 dark:bg-gray-700 px-1 rounded text-xs">$1</code>')
+        .replace(/(\d+:\d{2}(?::\d{2})?)/g, '<a href="#" onclick="seekTo(\'$1\'); return false" class="text-bb-blue hover:underline font-mono">$1</a>')
+        .replace(/\n/g, '<br>');
+}
+
+function seekTo(timeStr) {
+    const parts = timeStr.split(':').map(Number);
+    let sec = 0;
+    if (parts.length === 3) sec = parts[0]*3600 + parts[1]*60 + parts[2];
+    else if (parts.length === 2) sec = parts[0]*60 + parts[1];
+    player.currentTime = sec;
+    player.play();
+}
+
+function fmtTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+init();
+</script>
+{% endblock %}

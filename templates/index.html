@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}VideoAnalyzer{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- Header -->
+    <div class="text-center mb-8">
+        <h1 class="text-3xl font-bold text-gray-900 dark:text-white">Video Analyzer</h1>
+        <p class="text-gray-500 dark:text-gray-400 mt-2">Upload a video to analyze objects, transcribe audio, and chat about it</p>
+    </div>
+
+    <!-- Upload Card -->
+    <div class="bg-white dark:bg-bb-steelDark rounded-2xl border border-bb-steel/60 dark:border-bb-steelDark shadow-sm overflow-hidden mb-8">
+        <div id="upload-zone" class="p-10 text-center cursor-pointer transition-colors hover:bg-bb-cloud/50 dark:hover:bg-bb-phantom/50"
+             ondragover="event.preventDefault(); this.classList.add('ring-2','ring-bb-blue')"
+             ondragleave="this.classList.remove('ring-2','ring-bb-blue')"
+             ondrop="handleDrop(event)"
+             onclick="document.getElementById('file-input').click()">
+
+            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-bb-blue/10 dark:bg-bb-blue/20 flex items-center justify-center animate-float">
+                <svg class="w-8 h-8 text-bb-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                </svg>
+            </div>
+            <p class="text-lg font-semibold text-gray-900 dark:text-white mb-1">Drop video here or click to upload</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400">MP4, MOV, WebM, AVI, MKV up to 500MB</p>
+
+            <input type="file" id="file-input" class="hidden" accept="video/*,.mp4,.mov,.webm,.avi,.mkv" onchange="handleFile(this.files[0])">
+        </div>
+
+        <!-- Upload progress -->
+        <div id="upload-progress" class="hidden px-6 pb-6">
+            <div class="flex items-center gap-3 mb-2">
+                <svg class="w-5 h-5 text-bb-blue animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                </svg>
+                <span id="upload-status" class="text-sm font-medium text-gray-700 dark:text-gray-300">Uploading...</span>
+            </div>
+            <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
+                <div id="upload-bar" class="bg-bb-blue h-1.5 rounded-full transition-all" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Video List -->
+    <div id="video-list">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Your Videos</h2>
+            <button onclick="loadVideos()" class="text-xs text-bb-blue hover:text-bb-blueDark font-medium">Refresh</button>
+        </div>
+        <div id="videos-container">
+            <div class="text-center py-8 text-gray-400 dark:text-gray-500 text-sm">Loading...</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function handleDrop(e) {
+    e.preventDefault();
+    e.currentTarget.classList.remove('ring-2', 'ring-bb-blue');
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+}
+
+async function handleFile(file) {
+    if (!file) return;
+
+    const zone = document.getElementById('upload-zone');
+    const progress = document.getElementById('upload-progress');
+    zone.classList.add('hidden');
+    progress.classList.remove('hidden');
+
+    const status = document.getElementById('upload-status');
+    const bar = document.getElementById('upload-bar');
+
+    status.textContent = `Uploading ${file.name}...`;
+    bar.style.width = '30%';
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+        const resp = await fetch('/api/videos', { method: 'POST', body: formData });
+        bar.style.width = '60%';
+
+        if (!resp.ok) {
+            const err = await resp.json();
+            throw new Error(err.error || 'Upload failed');
+        }
+
+        const data = await resp.json();
+        bar.style.width = '100%';
+        status.textContent = 'Processing video...';
+
+        setTimeout(() => {
+            window.location.href = `/video/${data.video_id}`;
+        }, 500);
+
+    } catch (err) {
+        status.textContent = `Error: ${err.message}`;
+        bar.classList.remove('bg-bb-blue');
+        bar.classList.add('bg-red-500');
+        setTimeout(() => {
+            zone.classList.remove('hidden');
+            progress.classList.add('hidden');
+            bar.style.width = '0%';
+            bar.classList.add('bg-bb-blue');
+            bar.classList.remove('bg-red-500');
+        }, 3000);
+    }
+}
+
+async function loadVideos() {
+    const container = document.getElementById('videos-container');
+    try {
+        const resp = await fetch('/api/videos');
+        const videos = await resp.json();
+
+        if (videos.length === 0) {
+            container.innerHTML = `
+                <div class="text-center py-12">
+                    <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
+                        <svg class="w-7 h-7 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                        </svg>
+                    </div>
+                    <p class="text-gray-500 dark:text-gray-400 font-medium">No videos yet</p>
+                    <p class="text-gray-400 dark:text-gray-500 text-sm mt-1">Upload your first video to get started</p>
+                </div>`;
+            return;
+        }
+
+        container.innerHTML = videos.map(v => {
+            const statusColors = {
+                processing: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
+                ready: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+                error: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+                uploading: 'bg-bb-blue/15 text-bb-blue dark:bg-bb-blue/20 dark:text-bb-phantomLight',
+            };
+            const badge = statusColors[v.status] || statusColors.uploading;
+            const dur = v.duration ? `${Math.floor(v.duration / 60)}:${String(Math.floor(v.duration % 60)).padStart(2, '0')}` : '--:--';
+            const isClickable = v.status === 'ready' || v.status === 'processing';
+
+            return `
+            <a href="${isClickable ? '/video/' + v.video_id : '#'}"
+               class="block bg-white dark:bg-bb-steelDark rounded-xl border border-bb-steel/60 dark:border-bb-steelDark p-4 mb-3 ${isClickable ? 'hover:border-bb-blue/40 hover:shadow-md transition-all cursor-pointer' : 'opacity-75'}">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-lg bg-bb-blue/10 dark:bg-bb-blue/20 flex items-center justify-center flex-shrink-0">
+                            <svg class="w-5 h-5 text-bb-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">${v.filename}</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 font-mono">${dur}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${badge}">
+                            ${v.status === 'processing' ? '<svg class="w-3 h-3 mr-1 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>' : ''}
+                            ${v.status}
+                        </span>
+                    </div>
+                </div>
+                ${v.error ? `<p class="mt-2 text-xs text-red-500">${v.error}</p>` : ''}
+            </a>`;
+        }).join('');
+
+        const hasProcessing = videos.some(v => v.status === 'processing');
+        if (hasProcessing) setTimeout(loadVideos, 5000);
+
+    } catch (err) {
+        container.innerHTML = `<div class="text-center py-8 text-red-400 text-sm">Failed to load videos</div>`;
+    }
+}
+
+loadVideos();
+</script>
+{% endblock %}
